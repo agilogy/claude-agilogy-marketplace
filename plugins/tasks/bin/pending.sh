@@ -11,7 +11,7 @@
 # ➕ date but the ✔️ stamp (a drop's reason, a document or session, the 🗃️ date).
 # hook: SessionStart hook (resume/compact), puts this session's non-archived list back into context.
 # review-due: UserPromptSubmit hook, counts this session's prompts and, every $CLAUDE_TASKS_REVIEW_EVERY (default 5),
-# tells Claude to run a review in that turn.
+# tells Claude to run a review as the last step of that turn.
 # archive: archives the closed items of a session's pending list and moves the list to <dir>/<id>.pending.md.
 # restore: moves <dir>/<id>.pending.md back as that session's pending list.
 set -u
@@ -135,7 +135,7 @@ review-due)
   n=$(( $(cat "$counter" 2>/dev/null || echo 0) + 1 ))
   echo "$n" > "$counter"
   if [ $((n % every)) -eq 0 ]; then
-    echo 'In this turn, also run `/tasks:tasks-review` (via the Skill tool, skill `tasks:tasks-review`). It replies nothing.'
+    echo 'At the end of this turn, once everything else is done, run `/tasks:tasks-review` (via the Skill tool, skill `tasks:tasks-review`) in a message with no other tool call. It replies nothing. Claude Code charges everything from a skill call to the end of the turn, agents launched in between included, to that skill in its usage metrics.'
   fi
   ;;
 restore)
