@@ -103,7 +103,9 @@ Claude runs these by itself as the conversation goes; you can run them too.
 - **Session start:** Claude is told to keep the list. On resume or after a compaction, the list goes back
   into its context. Conversations no longer running that were closed, or where you never typed a
   prompt, are archived.
-- **Every 5 prompts:** Claude runs `/tasks:tasks-review`. Set `CLAUDE_TASKS_REVIEW_EVERY` to change it.
+- **Every 5 prompts:** Claude runs `/tasks:tasks-review` as the last step of the turn, so that
+  Claude Code's usage metrics charge the skill only for the review. Set `CLAUDE_TASKS_REVIEW_EVERY`
+  to change it.
 - **Session end:** a conversation closed with `/session close`, or where you never typed a prompt, is
   archived, with its list. `/session close` exits once its reply is done.
 
