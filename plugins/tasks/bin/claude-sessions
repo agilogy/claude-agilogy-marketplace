@@ -11,9 +11,11 @@
 # its name, else its id, and its automatic title), the date of its last interaction and the worktree's git
 # state (git-state.sh, after a `git fetch`; ⏱ when it takes over 5 s). The worktrees with no conversation get a
 # row too. Rows follow `git worktree list`, each worktree's conversations most recently used first. One
-# table per repository, then one for the conversations outside git, by directory. The tables are headed
-# when there are several or one lies in a subdirectory: a repository by its relative path and, in
-# parentheses, its absolute one. When a fetch fails, a last line tells how old that repository's state is.
+# table per repository, then one for the conversations outside git, with their directory instead of the
+# worktree, branch and state. The tables are headed when there are several or one lies in a subdirectory: a
+# repository by its relative path and, in parentheses, its absolute one; the one outside git by "(no git)"
+# and the absolute path its directories are relative to. When a fetch fails, a last line tells how old that
+# repository's state is.
 # lg (list-global): like l, but all conversations wherever they are, with absolute paths.
 # -v (--verbose), with l or lg: below each conversation, the unticked items of its pending list.
 #
@@ -226,8 +228,8 @@ shown() {
 }
 
 # Rows as "<worktree>␟<branch>␟<icon>␟<name or id>␟<title>␟<last interaction>␟<state>␟<id>", a conversation's
-# fields empty in the row of a worktree with none; a table's heading as "␟<heading>␟<absolute path>", the
-# path empty outside git
+# fields empty in the row of a worktree with none; a table's heading as "␟<heading>␟<absolute path>", plus
+# "␟outside" for the one outside git, whose path is empty with lg
 sep=$'\x1f'
 rows=()
 conversation_row() {
@@ -276,7 +278,8 @@ for candidate in $ordered; do
   [[ -z ${transcript_repo[${candidate#* }]} ]] && outside+=(${candidate_cwd[${candidate#* }]})
 done
 if (( ${#outside} )); then
-  rows+=("$sep(no git)")
+  $global && base= || base=$root
+  rows+=("$sep(no git)$sep$base${sep}outside")
   (( tables++ ))
   for dir in ${(ou)outside}; do
     [[ $dir == $root/* ]] && nested=true
@@ -289,7 +292,11 @@ if (( ${#outside} )); then
 fi
 
 if [[ -t 1 ]]; then bold=$'\e[1m' plain=$'\e[0m'; else bold= plain=; fi
-headers=(Worktree Branch Conversation 'Last used' State)
+# The column headers of a table, by the last field of its heading; a column with no header is left out
+headers_for() {
+  if [[ $1 == outside ]]; then headers=(Directory '' Conversation 'Last used' '')
+  else headers=(Worktree Branch Conversation 'Last used' State); fi
+}
 # Each table's column widths, as "<table>,<column>"
 typeset -A widths
 table=0
@@ -297,7 +304,8 @@ for row in $rows; do
   cells=("${(@ps:\x1f:)row}")
   if [[ -z ${cells[1]} ]]; then
     (( table++ ))
-    measured=($headers)
+    headers_for "${cells[4]:-}"
+    measured=("${(@)headers}")
   else
     conversation=${cells[4]}${cells[5]:+ · ${cells[5]}}
     # The icon takes two columns, whatever zsh makes of it
@@ -305,8 +313,9 @@ for row in $rows; do
   fi
   for i in 1 2 3 4; do (( ${(m)#measured[i]} > ${widths[$table,$i]:-0} )) && widths[$table,$i]=${(m)#measured[i]}; done
 done
-# cell <text> <column> [<text as printed, when it differs>]: the text padded to its column's width
-cell() { local pad; printf -v pad '%*s' $(( ${widths[$table,$2]} - ${(m)#1} )) ''; line+="${3:-$1}$pad  " }
+# cell <text> <column> [<text as printed, when it differs>]: the text padded to its column's width; nothing
+# if the column is empty
+cell() { local pad; (( ${widths[$table,$2]:-0} )) || return 0; printf -v pad '%*s' $(( ${widths[$table,$2]} - ${(m)#1} )) ''; line+="${3:-$1}$pad  " }
 put() { while [[ $line == *' ' ]]; do line=${line% }; done; print -r -- $line }
 
 table=0
@@ -320,9 +329,10 @@ for row in $rows; do
       [[ $absolute == ${cells[2]} ]] && absolute=
       print -r -- "$bold${cells[2]}$plain${absolute:+ ($absolute)}"
     fi
+    headers_for "${cells[4]:-}"
     line=
-    for i in 1 2 3 4; do cell ${headers[i]} $i "$bold${headers[i]}$plain"; done
-    line+="$bold${headers[5]}$plain"
+    for i in 1 2 3 4; do cell "${headers[i]}" $i "$bold${headers[i]}$plain"; done
+    line+=${headers[5]:+$bold${headers[5]}$plain}
     put
     continue
   fi
